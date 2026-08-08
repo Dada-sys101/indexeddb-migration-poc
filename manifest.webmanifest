@@ -1,0 +1,11 @@
+{
+  "name": "IndexedDB 迁移真机验证",
+  "short_name": "迁移验证",
+  "description": "日常助手 Stage 3 IndexedDB v1 到 v2 真机验证工具",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f1f5f9",
+  "theme_color": "#0f172a",
+  "lang": "zh-CN"
+}

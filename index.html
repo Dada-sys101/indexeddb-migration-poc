@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0f172a" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="迁移验证" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <title>IndexedDB 迁移真机验证</title>
+    <style>
+      :root { color-scheme: light dark; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; background: #f1f5f9; color: #0f172a; }
+      main { width: min(100%, 820px); margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom)); }
+      h1 { margin: 0 0 8px; font-size: clamp(26px, 7vw, 38px); line-height: 1.15; }
+      .subtitle { margin: 0 0 18px; color: #475569; }
+      .card { margin: 14px 0; padding: 16px; background: #fff; border: 1px solid #cbd5e1; border-radius: 16px; box-shadow: 0 8px 24px rgba(15, 23, 42, .06); }
+      .warning { border-left: 5px solid #f59e0b; }
+      .grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+      @media (min-width: 640px) { .grid.two { grid-template-columns: 1fr 1fr; } }
+      label { display: grid; gap: 6px; font-weight: 650; font-size: 14px; }
+      input, select, textarea, button { width: 100%; font: inherit; border-radius: 12px; }
+      input, select, textarea { padding: 12px; border: 1px solid #94a3b8; background: #fff; color: #0f172a; }
+      textarea { min-height: 84px; resize: vertical; }
+      button { min-height: 50px; padding: 12px 14px; border: 0; font-weight: 750; cursor: pointer; background: #0f172a; color: #fff; }
+      button.secondary { background: #334155; }
+      button.danger { background: #991b1b; }
+      button:disabled { opacity: .5; cursor: wait; }
+      #status-line { display: inline-flex; align-items: center; padding: 7px 11px; border-radius: 999px; font-weight: 750; background: #e2e8f0; }
+      #status-line[data-state="passed"] { background: #dcfce7; color: #166534; }
+      #status-line[data-state="failed"] { background: #fee2e2; color: #991b1b; }
+      #status-line[data-state="running"] { background: #dbeafe; color: #1d4ed8; }
+      pre { margin: 12px 0 0; max-height: 55vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: #020617; color: #e2e8f0; padding: 14px; border-radius: 12px; font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; }
+      ol { padding-left: 22px; }
+      code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      @media (prefers-color-scheme: dark) {
+        body { background: #020617; color: #e2e8f0; }
+        .subtitle { color: #94a3b8; }
+        .card { background: #0f172a; border-color: #334155; box-shadow: none; }
+        input, select, textarea { background: #020617; color: #e2e8f0; border-color: #475569; }
+        #status-line { background: #334155; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>IndexedDB v1→v2 真机验证</h1>
+      <p class="subtitle">日常助手 Stage 3 · Safari / Chrome / PWA 手动测试页面</p>
+
+      <section class="card warning">
+        <strong>测试边界</strong>
+        <p>本页面只写入独立测试数据库，不会访问真实业务数据。请分别测试普通浏览器标签页、iPhone主屏幕PWA、Safari无痕模式和Android Chrome。</p>
+      </section>
+
+      <section class="card">
+        <h2>1. 填写设备信息</h2>
+        <div class="grid two">
+          <label>设备型号<input id="device-model" placeholder="例如：iPhone 15 / 小米 14" /></label>
+          <label>系统版本<input id="os-version" placeholder="例如：iOS 26.6 / Android 16" /></label>
+          <label>浏览器版本<input id="browser-version" placeholder="例如：Safari 26.0 / Chrome 140" /></label>
+          <label>测试模式
+            <select id="test-mode">
+              <option value="normal-tab">普通浏览器标签页</option>
+              <option value="standalone-pwa">添加到主屏幕 PWA</option>
+              <option value="private-browsing">Safari 无痕模式</option>
+              <option value="offline-reopen">离线重开</option>
+            </select>
+          </label>
+        </div>
+        <label style="margin-top:12px">备注<textarea id="tester-notes" placeholder="记录后台切换、重启、异常提示等"></textarea></label>
+      </section>
+
+      <section class="card">
+        <h2>2. 执行测试</h2>
+        <div class="grid two">
+          <button id="run">运行完整迁移</button>
+          <button id="stress">连续运行10轮</button>
+          <button id="reopen" class="secondary">关闭重开后验证</button>
+          <button id="export" class="secondary">导出JSON证据</button>
+          <button id="clear" class="danger">清除测试数据库</button>
+        </div>
+        <p><span id="status-line" data-state="idle">正在初始化…</span></p>
+      </section>
+
+      <section class="card">
+        <h2>3. 推荐测试顺序</h2>
+        <ol>
+          <li>填写设备型号、系统和浏览器版本。</li>
+          <li>点击“连续运行10轮”，确认10轮全部通过。</li>
+          <li>完全关闭标签页或PWA，再重新打开此页面。</li>
+          <li>点击“关闭重开后验证”。</li>
+          <li>点击“导出JSON证据”，把文件发回项目记录。</li>
+        </ol>
+      </section>
+
+      <section class="card">
+        <h2>运行输出</h2>
+        <pre id="output">等待执行</pre>
+      </section>
+
+      <script type="module" src="./app.mjs"></script>
+    </main>
+  </body>
+</html>
